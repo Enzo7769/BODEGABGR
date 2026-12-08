@@ -52,7 +52,8 @@ enum class SortOption(val label: String) {
 
 enum class StockFilter(val label: String) {
     ALL("Todos"),
-    OUT_OF_STOCK("Sin stock"),
+    QUIEBRE("Quiebre"),
+    ZERO_STOCK("Stock 0"),
     LOW("Stock bajo")
 }
 
@@ -195,7 +196,8 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
             val filtered = list.filter { product ->
                 val matchesFilter = when (filter) {
                     StockFilter.ALL -> true
-                    StockFilter.OUT_OF_STOCK -> product.isQuiebre
+                    StockFilter.QUIEBRE -> product.isQuiebre
+                    StockFilter.ZERO_STOCK -> product.isZeroStock
                     StockFilter.LOW -> product.isLowStock
                 }
                 val matchesQuery = needle.isBlank() ||
@@ -478,7 +480,6 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
             barcode = product.barcode.trim(),
             name = product.name.trim(),
             brand = product.brand.trim(),
-            isOutOfStock = product.isOutOfStock || product.stockOnShelf <= 0,
             aisle = product.aisle.trim(),
             locationDetail = product.locationDetail.trim(),
             // Si se registra desde el escáner, ese momento cuenta como su primer escaneo

@@ -49,7 +49,8 @@ object PdfReportGenerator {
         products: List<Product>,
         storeName: String,
         generatedBy: String? = null,
-        scanFilter: String? = null
+        scanFilter: String? = null,
+        title: String = "Reporte de quiebres y stock 0"
     ): File? {
         val document = PdfDocument()
         return try {
@@ -68,7 +69,7 @@ object PdfReportGenerator {
                 var y: Float
 
                 if (pageNumber == 1) {
-                    drawHeader(canvas, storeName, date, generatedBy, scanFilter)
+                    drawHeader(canvas, title, storeName, date, generatedBy, scanFilter)
                     y = HEADER_HEIGHT + 24f
                     drawSummary(canvas, y, stats, products.size)
                     y += 70f
@@ -105,11 +106,11 @@ object PdfReportGenerator {
         }
     }
 
-    private fun drawHeader(canvas: Canvas, storeName: String, date: String, generatedBy: String?, scanFilter: String?) {
+    private fun drawHeader(canvas: Canvas, title: String, storeName: String, date: String, generatedBy: String?, scanFilter: String?) {
         canvas.drawRect(0f, 0f, PAGE_WIDTH.toFloat(), HEADER_HEIGHT, fill(BRAND_BLUE))
         canvas.drawRect(0f, HEADER_HEIGHT - 5f, PAGE_WIDTH.toFloat(), HEADER_HEIGHT, fill(BRAND_YELLOW))
 
-        canvas.drawText("Reporte de quiebres y stock bajo", MARGIN, 40f, text(Color.WHITE, 20f, bold = true))
+        canvas.drawText(title, MARGIN, 40f, text(Color.WHITE, 20f, bold = true))
         val subtitle = buildString {
             append("$storeName · $date")
             if (!scanFilter.isNullOrBlank()) append(" · Escaneados: $scanFilter")
@@ -122,10 +123,11 @@ object PdfReportGenerator {
 
     private fun drawSummary(canvas: Canvas, top: Float, stats: InventoryStats, listed: Int) {
         val items = listOf(
-            "Productos en reporte" to "$listed",
-            "Sin stock" to "${stats.outOfStock}",
+            "En reporte" to "$listed",
+            "Quiebre" to "${stats.quiebre}",
+            "Stock 0" to "${stats.zeroStock}",
             "Stock bajo" to "${stats.lowStock}",
-            "Unidades a reponer" to "${stats.unitsToRestock}"
+            "Un. a reponer" to "${stats.unitsToRestock}"
         )
         val gap = 10f
         val width = (PAGE_WIDTH - 2 * MARGIN - gap * (items.size - 1)) / items.size
@@ -175,7 +177,8 @@ object PdfReportGenerator {
         canvas.drawText("${product.quantityNeeded}", COL_NEEDED + 10f, top + 27f, text(TEXT_DARK, 10f, bold = true))
 
         val (bg, fg) = when (product.stockStatus) {
-            StockStatus.OUT_OF_STOCK -> Color.rgb(255, 218, 214) to Color.rgb(147, 0, 10)
+            StockStatus.QUIEBRE -> Color.rgb(186, 26, 26) to Color.WHITE
+            StockStatus.ZERO_STOCK -> Color.rgb(255, 218, 214) to Color.rgb(147, 0, 10)
             StockStatus.LOW -> Color.rgb(255, 227, 194) to Color.rgb(110, 58, 0)
             StockStatus.OK -> Color.rgb(212, 245, 220) to Color.rgb(0, 82, 37)
         }

@@ -101,7 +101,8 @@ fun stockStatusPalette(status: StockStatus): StatusPalette {
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.statusColors
     return when (status) {
-        StockStatus.OUT_OF_STOCK -> StatusPalette(scheme.errorContainer, scheme.onErrorContainer, scheme.error)
+        StockStatus.QUIEBRE -> StatusPalette(scheme.error, scheme.onError, scheme.error)
+        StockStatus.ZERO_STOCK -> StatusPalette(scheme.errorContainer, scheme.onErrorContainer, scheme.error)
         StockStatus.LOW -> StatusPalette(extra.warningContainer, extra.onWarningContainer, extra.warning)
         StockStatus.OK -> StatusPalette(extra.successContainer, extra.onSuccessContainer, extra.success)
     }

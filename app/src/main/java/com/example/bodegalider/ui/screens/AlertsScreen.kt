@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -77,7 +78,9 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.bodegalider.model.ReportSelection
 import com.example.bodegalider.model.ScanPeriod
+import com.example.bodegalider.model.forReport
 import com.example.bodegalider.model.ScanRange
 import com.example.bodegalider.model.formatScanTime
 import com.example.bodegalider.model.range
@@ -113,8 +116,8 @@ fun AlertsScreen(viewModel: InventoryViewModel) {
     }
     val visibleProducts = restockProducts.scannedWithin(scanRange)
 
-    // El reporte PDF incluye solo lo urgente (quiebre o stock bajo) dentro del filtro de escaneo elegido
-    val reportProducts = visibleProducts.filter { it.isQuiebre || it.isLowStock }
+    // Qué incluir en el PDF (se elige al exportar), siempre dentro del filtro de escaneo
+    var showReportDialog by rememberSaveable { mutableStateOf(false) }
     val isSupervisor = currentUser?.isSupervisor == true
     var isGeneratingPdf by remember { mutableStateOf(false) }
     var productToAssign by remember { mutableStateOf<Product?>(null) }
@@ -126,21 +129,8 @@ fun AlertsScreen(viewModel: InventoryViewModel) {
             else "$storeName · productos que requieren atención"
         ) {
             FilledTonalButton(
-                onClick = {
-                    isGeneratingPdf = true
-                    scope.launch {
-                        val file = withContext(Dispatchers.IO) {
-                            PdfReportGenerator.generatePdf(context, reportProducts, storeName, currentUser?.name, scanFilterLabel)
-                        }
-                        isGeneratingPdf = false
-                        if (file == null) {
-                            viewModel.postMessage("No se pudo generar el PDF")
-                        } else {
-                            sharePdf(context, file, storeName, onError = viewModel::postMessage)
-                        }
-                    }
-                },
-                enabled = reportProducts.isNotEmpty() && !isGeneratingPdf,
+                onClick = { showReportDialog = true },
+                enabled = visibleProducts.isNotEmpty() && !isGeneratingPdf,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 if (isGeneratingPdf) {
@@ -211,6 +201,35 @@ fun AlertsScreen(viewModel: InventoryViewModel) {
         }
     }
 
+    if (showReportDialog) {
+        ReportOptionsDialog(
+            products = visibleProducts,
+            onGenerate = { selection ->
+                showReportDialog = false
+                isGeneratingPdf = true
+                scope.launch {
+                    val file = withContext(Dispatchers.IO) {
+                        PdfReportGenerator.generatePdf(
+                            context = context,
+                            products = visibleProducts.forReport(selection),
+                            storeName = storeName,
+                            generatedBy = currentUser?.name,
+                            scanFilter = scanFilterLabel,
+                            title = selection.title
+                        )
+                    }
+                    isGeneratingPdf = false
+                    if (file == null) {
+                        viewModel.postMessage("No se pudo generar el PDF")
+                    } else {
+                        sharePdf(context, file, storeName, selection.title, onError = viewModel::postMessage)
+                    }
+                }
+            },
+            onDismiss = { showReportDialog = false }
+        )
+    }
+
     if (showRangeDialog) {
         ScanRangeDialog(
             initial = customRange ?: ScanRange(
@@ -246,19 +265,91 @@ fun AlertsScreen(viewModel: InventoryViewModel) {
     }
 }
 
-private fun sharePdf(context: Context, file: java.io.File, storeName: String, onError: (String) -> Unit) {
+private fun sharePdf(context: Context, file: java.io.File, storeName: String, title: String, onError: (String) -> Unit) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "application/pdf"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "Reporte de quiebres y stock bajo - $storeName")
-        putExtra(Intent.EXTRA_TEXT, "Adjunto el reporte de quiebres y stock bajo de $storeName.")
+        putExtra(Intent.EXTRA_SUBJECT, "$title - $storeName")
+        putExtra(Intent.EXTRA_TEXT, "Adjunto el ${title.replaceFirstChar { it.lowercase() }} de $storeName.")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     try {
         context.startActivity(Intent.createChooser(intent, "Compartir reporte"))
     } catch (_: ActivityNotFoundException) {
         onError("No hay aplicaciones para compartir el PDF")
+    }
+}
+
+/** Elige qué grupos incluir en el PDF: quiebres, productos en 0 y/o stock bajo. */
+@Composable
+private fun ReportOptionsDialog(
+    products: List<Product>,
+    onGenerate: (ReportSelection) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var quiebre by rememberSaveable { mutableStateOf(true) }
+    var zeroStock by rememberSaveable { mutableStateOf(true) }
+    var lowStock by rememberSaveable { mutableStateOf(false) }
+    val selection = ReportSelection(quiebre = quiebre, zeroStock = zeroStock, lowStock = lowStock)
+    val count = products.forReport(selection).size
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("¿Qué quieres exportar?") },
+        text = {
+            Column {
+                ReportOptionRow(
+                    label = "En quiebre",
+                    count = products.count { it.isQuiebre },
+                    checked = quiebre,
+                    onCheckedChange = { quiebre = it }
+                )
+                ReportOptionRow(
+                    label = "En stock 0",
+                    count = products.count { it.isZeroStock },
+                    checked = zeroStock,
+                    onCheckedChange = { zeroStock = it }
+                )
+                ReportOptionRow(
+                    label = "Stock bajo",
+                    count = products.count { it.isLowStock },
+                    checked = lowStock,
+                    onCheckedChange = { lowStock = it }
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = if (selection.isEmpty) "Elige al menos una opción"
+                    else "$count productos en el reporte (sin repetir)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (selection.isEmpty) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onGenerate(selection) }, enabled = count > 0) { Text("Generar PDF") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
+}
+
+@Composable
+private fun ReportOptionRow(label: String, count: Int, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Text(text = label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(
+            text = "$count",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -317,7 +408,7 @@ private fun SummaryCard(stats: InventoryStats) {
                     )
                 }
                 Text(
-                    text = "${stats.total - stats.outOfStock} de ${stats.total} productos",
+                    text = "${stats.total - stats.withoutUnits} de ${stats.total} productos",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -335,8 +426,14 @@ private fun SummaryCard(stats: InventoryStats) {
             Spacer(modifier = Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(
-                    value = "${stats.outOfStock}",
-                    label = "Sin stock",
+                    value = "${stats.quiebre}",
+                    label = "Quiebre",
+                    accent = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f)
+                )
+                StatTile(
+                    value = "${stats.withoutUnits}",
+                    label = "Stock 0",
                     accent = MaterialTheme.colorScheme.error,
                     modifier = Modifier.weight(1f)
                 )

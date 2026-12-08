@@ -15,16 +15,22 @@ class ProductTest {
         )
 
     @Test
-    fun sinUnidadesEsQuiebre() {
+    fun sinUnidadesNoEsQuiebreAutomatico() {
         val p = product(stock = 0)
-        assertTrue(p.isQuiebre)
+        assertFalse(p.isQuiebre)
+        assertTrue(p.isZeroStock)
         assertFalse(p.isLowStock)
-        assertEquals(StockStatus.OUT_OF_STOCK, p.stockStatus)
+        assertTrue(p.needsRestock)
+        assertEquals(StockStatus.ZERO_STOCK, p.stockStatus)
     }
 
     @Test
-    fun quiebreConfirmadoAunqueHayaUnidades() {
-        assertEquals(StockStatus.OUT_OF_STOCK, product(stock = 3, outOfStock = true).stockStatus)
+    fun quiebreSoloCuandoSeMarcaAMano() {
+        assertEquals(StockStatus.QUIEBRE, product(stock = 3, outOfStock = true).stockStatus)
+        val enCeroYQuiebre = product(stock = 0, outOfStock = true)
+        assertTrue(enCeroYQuiebre.isQuiebre)
+        assertTrue(enCeroYQuiebre.isZeroStock)
+        assertEquals(StockStatus.QUIEBRE, enCeroYQuiebre.stockStatus)
     }
 
     @Test
