@@ -70,7 +70,7 @@ fun MainScreen(viewModel: InventoryViewModel) {
         } else {
             add(NavDestination(AppTab.CATALOG, "Catálogo", Icons.Outlined.Inventory2, Icons.Filled.Inventory2))
         }
-        add(NavDestination(AppTab.ALERTS, "Quiebres", Icons.Outlined.WarningAmber, Icons.Filled.Warning, stats.outOfStock))
+        add(NavDestination(AppTab.ALERTS, "Quiebres", Icons.Outlined.WarningAmber, Icons.Filled.Warning, stats.quiebre + stats.zeroStock))
         if (!isSupervisor) {
             add(NavDestination(AppTab.SCANNER, "Escanear", Icons.Outlined.QrCodeScanner, Icons.Filled.QrCodeScanner))
         }

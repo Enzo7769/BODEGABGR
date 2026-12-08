@@ -141,11 +141,19 @@ fun CatalogScreen(viewModel: InventoryViewModel) {
                         modifier = Modifier.weight(1f)
                     )
                     StatTile(
-                        value = "${stats.outOfStock}",
-                        label = StockFilter.OUT_OF_STOCK.label,
+                        value = "${stats.quiebre}",
+                        label = StockFilter.QUIEBRE.label,
                         accent = MaterialTheme.colorScheme.error,
-                        selected = stockFilter == StockFilter.OUT_OF_STOCK,
-                        onClick = { viewModel.setStockFilter(StockFilter.OUT_OF_STOCK) },
+                        selected = stockFilter == StockFilter.QUIEBRE,
+                        onClick = { viewModel.setStockFilter(StockFilter.QUIEBRE) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatTile(
+                        value = "${stats.withoutUnits}",
+                        label = StockFilter.ZERO_STOCK.label,
+                        accent = MaterialTheme.colorScheme.error,
+                        selected = stockFilter == StockFilter.ZERO_STOCK,
+                        onClick = { viewModel.setStockFilter(StockFilter.ZERO_STOCK) },
                         modifier = Modifier.weight(1f)
                     )
                     StatTile(

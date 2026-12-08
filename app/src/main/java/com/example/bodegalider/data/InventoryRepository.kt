@@ -169,8 +169,8 @@ class InventoryRepository(context: Context) {
         val updated = current.copy(
             stockOnShelf = newStock,
             // Cada unidad repuesta se descuenta de lo que falta por rellenar (y al revés al corregir)
-            quantityNeeded = (current.quantityNeeded - (newStock - current.stockOnShelf)).coerceAtLeast(0),
-            isOutOfStock = if (newStock == 0) true else if (delta > 0) false else current.isOutOfStock
+            // El quiebre se marca y desmarca a mano: llegar a 0 no lo cambia
+            quantityNeeded = (current.quantityNeeded - (newStock - current.stockOnShelf)).coerceAtLeast(0)
         )
         // Actualización optimista: la UI responde al instante aunque no haya señal
         _products.value = _products.value.map { if (it.id == productId) updated else it }

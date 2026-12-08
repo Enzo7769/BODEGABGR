@@ -85,7 +85,7 @@ fun ProductFormDialog(
     var aisle by remember { mutableStateOf(initial.aisle) }
     var locationDetail by remember { mutableStateOf(initial.locationDetail) }
     var imageUri by remember { mutableStateOf(initial.imageUri) }
-    var isQuiebre by remember { mutableStateOf(initial.isOutOfStock && initial.stockOnShelf > 0) }
+    var isQuiebre by remember { mutableStateOf(initial.isOutOfStock) }
     var showErrors by remember { mutableStateOf(false) }
 
     val photoLauncher = rememberLauncherForActivityResult(
@@ -271,18 +271,17 @@ fun ProductFormDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("Quiebre confirmado", style = MaterialTheme.typography.titleSmall)
+                        Text("Marcar como quiebre", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            text = if (stockValue == 0) "Sin unidades en góndola: se marca como quiebre automáticamente."
+                            text = if (stockValue == 0) "Está en 0. Márcalo como quiebre solo si no hay en bodega ni llegará reposición pronto."
                             else "No hay en bodega y no llegará reposición pronto.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Switch(
-                        checked = isQuiebre || stockValue == 0,
-                        onCheckedChange = { isQuiebre = it },
-                        enabled = stockValue > 0
+                        checked = isQuiebre,
+                        onCheckedChange = { isQuiebre = it }
                     )
                 }
             }
@@ -302,7 +301,7 @@ fun ProductFormDialog(
                             imageUri = imageUri,
                             stockOnShelf = stockValue,
                             quantityNeeded = needed.toIntOrNull() ?: 0,
-                            isOutOfStock = isQuiebre || stockValue == 0,
+                            isOutOfStock = isQuiebre,
                             aisle = aisle.trim(),
                             locationDetail = locationDetail.trim()
                         )
